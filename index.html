@@ -100,13 +100,10 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
 <main>
   <section id="load" class="card">
     <b>1. Carica il file</b>
-    <p class="note">Carica il progetto sistemistico VGW (.xlsx non protetto, CSV o .txt). Il file viene letto solo sul tuo dispositivo: non viene inviato da nessuna parte.</p>
+    <p class="note">Carica il file Progetto VGW (.xlsx). Il file viene letto solo sul tuo dispositivo: non viene inviato da nessuna parte.</p>
     <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv,.txt">
     <div id="sheetBox" class="hide" style="margin-top:10px"><span class="note">Foglio:</span> <select id="sheet"></select></div>
     <div id="msg" class="hide" style="margin-top:10px;padding:10px;border-radius:10px;background:#3a1a1a;color:#ffb4b4;font-size:14px"></div>
-    <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #2a3a4b"><b>Facoltativo: clienti</b>
-    <p class="note">Carica anche l'elenco armadi (.txt o .xlsx con le colonne ARL/R e Totale) per vedere i clienti collegati.</p>
-    <input id="file2" type="file" accept=".txt,.csv,.xlsx,.xls"><div id="msg2" class="note" style="margin-top:6px"></div></div>
     <label class="chk"><input type="checkbox" id="keep" checked> Ricorda i dati su questo telefono</label>
   </section>
   <section id="mapBox" class="card map hide">
@@ -147,8 +144,8 @@ const FIELDS=[
  ['comune','Comune',[/^comune$/]],
  ['via','Via',[/^via$/]],
  ['note_prog','Note progetto',[/^note$/,/^note progetto$/]],
- ['clienti','Clienti collegati (Totale)',[/^totale$/]],
- ['licenze','Licenze VGW',[/licenze/]],
+ ['clienti','Clienti da collegare',[/^clienti da collegare$/,/clienti/,/^totale$/]],
+ ['licenze','Licenze VGW',[/^licenze vgw$/,/licenze/]],
  ['modello','Modello VGW',[/^modello$/,/^modello vgw da installare$/,/modello vgw/]],
  ['ubic','Ubicazione',[/^ubicazione$/]],
  ['tipo_arm','Tipologia armadio',[/tipologia.?armadio/]],
@@ -271,7 +268,7 @@ function warn(r){const w=[];const c=v(r,'clli');
   if(has(['ip_vg'])&&!v(r,'ip_vg'))w.push('Nessun IP nel progetto sistemistico per questo armadio');
   return w.length?`<div class="wrn">⚠️ ${w.map(esc).join('<br>⚠️ ')}</div>`:''}
 function cli(r){const c=v(r,'clienti'),l=v(r,'licenze');if(!c&&!l)return'';
-  const n=/^\d+$/.test(c);return `<div class="note" style="margin:4px 0">👥 <b style="color:var(--txt)">${n?esc(c)+' clienti':esc(c||'—')}</b>${l?' · '+esc(l):''}</div>`}
+  const n=/^\d+$/.test(c);return `<div class="note" style="margin:4px 0">👥 <b style="color:var(--txt)">${n?esc(c)+' clienti da collegare':esc(c||'—')}</b>${l?' · '+esc(l):''}</div>`}
 function has(ks){return ks.some(k=>S.map[k]!==''&&S.map[k]!=null)}
 function info(r){const rows=INFO.map(k=>{let x=v(r,k);if(k==='forn'){const m=S.headers.findIndex(h=>/model.?dinamic/i.test(h));if(m>=0&&r[m])x=(x?x+' – ':'')+r[m]}
   if(!x||x==='#N/D')return'';const l=FIELDS.find(f=>f[0]===k)[1];return `<div class="f"><span class="l">${l}</span><span class="txtv copy" data-c="${esc(x)}">${esc(x)}</span></div>`}).join('');
@@ -325,6 +322,7 @@ function cardAe(r){
     <div class="ae-rad">${opts.map(([a,n])=>`<span class="${n===fin?'on':''}"><i></i>${a} ${n}</span>`).join('')}</div>
     ${d1?'':'<div class="ae-s" style="margin-top:4px">DNS non presente nel progetto</div>'}
     <div class="ae-cl"><span class="v copy" data-c="${esc(clli)}">${esc(clli||'—')}</span><span class="l">CLLi RNM Voice Gateway (14 caratteri)</span></div>
+    ${v(r,'clienti')?`<div class="ae-cl"><span class="v copy" data-c="${esc(v(r,'clienti'))}" style="min-width:64px;text-align:center">${esc(v(r,'clienti'))}</span><span class="l" style="background:#3ccf6e;color:#062">Clienti da collegare${v(r,'licenze')?' · '+esc(v(r,'licenze')):''}</span></div>`:''}
     <div class="ae-eth"><div class="ae-eb">ETH Type 0 optic 1 elettric<div><span><i style="width:9px;height:9px;border-radius:50%;border:1px solid #333;background:radial-gradient(#111 40%,#fff 45%);display:inline-block"></i>ETH 0</span><span><i style="width:9px;height:9px;border-radius:50%;border:1px solid #333;background:#fff;display:inline-block"></i>ETH 1</span></div></div>
      <div class="ae-nb">N.B. ETH1 solo ed esclusivamente con porta elettrica 1 (es. router FWA). Il dato non è nel progetto: verifica in campo.</div></div>
    </div>
@@ -335,7 +333,7 @@ function cardAe(r){
 function cardAny(r){return VIEW==='ae'?cardAe(r):card(r)}
 function asText(r){
   const L=(l,k)=>{const x=v(r,k);return x?`${l}: ${x}\n`:''};
-  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Clienti','clienti');
+  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Clienti da collegare','clienti');
 }
 function render(rows,missing){
   let h='';
@@ -388,7 +386,7 @@ $('goList').addEventListener('click',runList);
 $('copyList').addEventListener('click',()=>{if(!lastList.length)runList();copy(lastList.map(asText).join('\n'))});
 
 function listImage(rows){
-  const W=1080,P=28,colW=(W-P*3)/2,BH=300,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+P);
+  const W=1080,P=28,colW=(W-P*3)/2,BH=330,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+P);
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
   g.fillStyle='#c8102e';g.font='bold 40px Arial';g.fillText('Configurazione Voice Gateway',P,P+40);
@@ -403,6 +401,7 @@ function listImage(rows){
     const L=[['IP VG',v(r,'ip_vg')],['GTW',v(r,'gw')],['Mask / VLAN',v(r,'mask')+'  /  '+v(r,'vlan_mgmt')],['IP IMS',v(r,'ip_ims')],['GTW IMS',v(r,'gw_ims')],['Mask / VLAN',v(r,'mask_ims')+'  /  '+v(r,'vlan_ims')]];
     L.forEach(([a,b],k)=>{const yy=y+92+k*33;g.fillStyle=k<3?'#ffe9e8':'#e8ecff';g.font='22px Arial';g.fillText(a,x+18,yy);
       g.fillStyle='#fff';g.font='bold 25px monospace';g.fillText(b||'—',x+170,yy)});
+    const cln=v(r,'clienti');if(cln){g.fillStyle='#3ccf6e';g.fillRect(x+18,y+BH-50,colW-170,38);g.fillStyle='#062';const isn=/^\d+$/.test(cln);g.font=isn?'bold 22px Arial':'bold 18px Arial';g.fillText(isn?'Clienti da collegare: '+cln:cln,x+28,y+BH-24,colW-190)}
     const d=v(r,'dns');g.fillStyle='#ffe15a';g.fillRect(x+colW-130,y+BH-50,112,38);g.fillStyle='#111';g.font='bold 24px Arial';g.fillText(d||'DNS ?',x+colW-120,y+BH-23);
   });
   return c;
@@ -426,7 +425,7 @@ $('imgShare').onclick=async()=>{
   toast('Tieni premuto sull\'immagine');
 };
 
-$('file2').addEventListener('change',e=>{
+if($('file2'))$('file2').addEventListener('change',e=>{
   const f=e.target.files[0];if(!f)return;const rd=new FileReader();
   rd.onload=ev=>{try{
     const u=new Uint8Array(ev.target.result);let aoa;
@@ -444,8 +443,9 @@ $('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v3';
+const VERSION='v4';
 const NOVITA=[
+ ['v4','02/12/2026',['Un solo file da caricare: il progetto con la colonna «Clienti da collegare»','Casella verde «Clienti da collegare» nella finestra Aethra e nell\'immagine','Tolto il secondo caricamento facoltativo']],
  ['v3','02/12/2026',['Logo Viglietron in alto']],
  ['v2','02/12/2026',['Numero di versione e sezione Novità','Data dell\'ultimo progetto caricato in alto','Clienti collegati: carica anche l\'elenco armadi (⚙︎ → Facoltativo: clienti)','Avviso giallo se la mask è diversa da /25 (sinistra) o /26 (destra)','Ricerca Lista: ogni riga è un armadio, solo corrispondenze esatte','Pulsante Immagine per condividere la lista']],
  ['v1','02/12/2026',['Prima versione: ricerca per ARL o CLLI, vista finestra Aethra con spunta DNS, ricerca a lista']],
