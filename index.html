@@ -268,7 +268,9 @@ function warn(r){const w=[];const c=v(r,'clli');
   if(has(['ip_vg'])&&!v(r,'ip_vg'))w.push('Nessun IP nel progetto sistemistico per questo armadio');
   return w.length?`<div class="wrn">⚠️ ${w.map(esc).join('<br>⚠️ ')}</div>`:''}
 function cli(r){const c=v(r,'clienti'),l=v(r,'licenze');if(!c&&!l)return'';
-  const n=/^\d+$/.test(c);return `<div class="note" style="margin:4px 0">👥 <b style="color:var(--txt)">${n?esc(c)+' clienti da collegare':esc(c||'—')}</b>${l?' · '+esc(l):''}</div>`}
+  const n=/^\d+$/.test(c);return `<div class="note" style="margin:4px 0">👥 <b style="color:var(--txt)">${n?esc(c)+' clienti da collegare':'Clienti: n.d.'}</b>${l?' · '+esc(l):''}${n?'':' <span>(numero non indicato nel file)</span>'}</div>`}
+function cliBox(r){const c=v(r,'clienti'),l=v(r,'licenze');if(!c&&!l)return'';const n=/^\d+$/.test(c);
+  return `<div class="ae-cl"><span class="v ${n?'copy':''}" ${n?`data-c="${esc(c)}"`:''} style="min-width:64px;text-align:center">${n?esc(c):'n.d.'}</span><span class="l" style="background:${n?'#3ccf6e':'#bbb'};color:#062">Clienti da collegare${l?' · '+esc(l):''}${n?'':'<br><span style="font-weight:400">Numero clienti non indicato nel file</span>'}</span></div>`}
 function has(ks){return ks.some(k=>S.map[k]!==''&&S.map[k]!=null)}
 function info(r){const rows=INFO.map(k=>{let x=v(r,k);if(k==='forn'){const m=S.headers.findIndex(h=>/model.?dinamic/i.test(h));if(m>=0&&r[m])x=(x?x+' – ':'')+r[m]}
   if(!x||x==='#N/D')return'';const l=FIELDS.find(f=>f[0]===k)[1];return `<div class="f"><span class="l">${l}</span><span class="txtv copy" data-c="${esc(x)}">${esc(x)}</span></div>`}).join('');
@@ -322,7 +324,7 @@ function cardAe(r){
     <div class="ae-rad">${opts.map(([a,n])=>`<span class="${n===fin?'on':''}"><i></i>${a} ${n}</span>`).join('')}</div>
     ${d1?'':'<div class="ae-s" style="margin-top:4px">DNS non presente nel progetto</div>'}
     <div class="ae-cl"><span class="v copy" data-c="${esc(clli)}">${esc(clli||'—')}</span><span class="l">CLLi RNM Voice Gateway (14 caratteri)</span></div>
-    ${v(r,'clienti')?`<div class="ae-cl"><span class="v copy" data-c="${esc(v(r,'clienti'))}" style="min-width:64px;text-align:center">${esc(v(r,'clienti'))}</span><span class="l" style="background:#3ccf6e;color:#062">Clienti da collegare${v(r,'licenze')?' · '+esc(v(r,'licenze')):''}</span></div>`:''}
+    ${cliBox(r)}
     <div class="ae-eth"><div class="ae-eb">ETH Type 0 optic 1 elettric<div><span><i style="width:9px;height:9px;border-radius:50%;border:1px solid #333;background:radial-gradient(#111 40%,#fff 45%);display:inline-block"></i>ETH 0</span><span><i style="width:9px;height:9px;border-radius:50%;border:1px solid #333;background:#fff;display:inline-block"></i>ETH 1</span></div></div>
      <div class="ae-nb">N.B. ETH1 solo ed esclusivamente con porta elettrica 1 (es. router FWA). Il dato non è nel progetto: verifica in campo.</div></div>
    </div>
@@ -401,7 +403,7 @@ function listImage(rows){
     const L=[['IP VG',v(r,'ip_vg')],['GTW',v(r,'gw')],['Mask / VLAN',v(r,'mask')+'  /  '+v(r,'vlan_mgmt')],['IP IMS',v(r,'ip_ims')],['GTW IMS',v(r,'gw_ims')],['Mask / VLAN',v(r,'mask_ims')+'  /  '+v(r,'vlan_ims')]];
     L.forEach(([a,b],k)=>{const yy=y+92+k*33;g.fillStyle=k<3?'#ffe9e8':'#e8ecff';g.font='22px Arial';g.fillText(a,x+18,yy);
       g.fillStyle='#fff';g.font='bold 25px monospace';g.fillText(b||'—',x+170,yy)});
-    const cln=v(r,'clienti');if(cln){g.fillStyle='#3ccf6e';g.fillRect(x+18,y+BH-50,colW-170,38);g.fillStyle='#062';const isn=/^\d+$/.test(cln);g.font=isn?'bold 22px Arial':'bold 18px Arial';g.fillText(isn?'Clienti da collegare: '+cln:cln,x+28,y+BH-24,colW-190)}
+    const cln=v(r,'clienti');if(cln){g.fillStyle='#3ccf6e';g.fillRect(x+18,y+BH-50,colW-170,38);g.fillStyle='#062';const isn=/^\d+$/.test(cln);g.font=isn?'bold 22px Arial':'bold 18px Arial';g.fillText(isn?'Clienti da collegare: '+cln:'Clienti: n.d. (non indicati)',x+28,y+BH-24,colW-190)}
     const d=v(r,'dns');g.fillStyle='#ffe15a';g.fillRect(x+colW-130,y+BH-50,112,38);g.fillStyle='#111';g.font='bold 24px Arial';g.fillText(d||'DNS ?',x+colW-120,y+BH-23);
   });
   return c;
@@ -443,8 +445,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v4';
+const VERSION='v5';
 const NOVITA=[
+ ['v5','02/12/2026',['Clienti: se il file non ha il numero compare «n.d. – numero clienti non indicato nel file»']],
  ['v4','02/12/2026',['Un solo file da caricare: il progetto con la colonna «Clienti da collegare»','Casella verde «Clienti da collegare» nella finestra Aethra e nell\'immagine','Tolto il secondo caricamento facoltativo']],
  ['v3','02/12/2026',['Logo Viglietron in alto']],
  ['v2','02/12/2026',['Numero di versione e sezione Novità','Data dell\'ultimo progetto caricato in alto','Clienti collegati: carica anche l\'elenco armadi (⚙︎ → Facoltativo: clienti)','Avviso giallo se la mask è diversa da /25 (sinistra) o /26 (destra)','Ricerca Lista: ogni riga è un armadio, solo corrispondenze esatte','Pulsante Immagine per condividere la lista']],
