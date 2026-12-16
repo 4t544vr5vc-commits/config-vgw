@@ -150,6 +150,11 @@ const FIELDS=[
  ['via','Via',[/^via$/]],
  ['note_prog','Note progetto',[/^note$/,/^note progetto$/]],
  ['rani','Rani',[/^rani$/]],
+ ['i_data','Data installazione',[/^data installazione vgw$/]],
+ ['i_onu','Tipo ONU',[/^fornitore onu$/]],
+ ['i_ubic','Sopralzo / Interrato',[/^ubicazione$/]],
+ ['i_mos','MOS / MOI',[/^mos\/moi$/]],
+ ['i_ditta','Ditta di realizzazione',[/^ditta di realizzazione$/]],
  ['pos_a','Centrale POS A (cavo)',[/^centrale pos a/]],
  ['pos_olt','Centrale Porta OLT (ripartitore)',[/^centrale porta olt/]],
  ['porta_olt','Porta OLT',[/^porta olt$/]],
@@ -171,7 +176,7 @@ const FIELDS=[
  ['data_inst','Data installazione',[/^data di installazione$/]],
  ['area','Area cavo',[/aree? cavo/]],
 ];
-const INFO=['cfos','fibra','sit_fo','clienti','licenze','modello','ubic','tipo_arm','comune','via','onu','clli_onu','forn','olt','slot','sfp','nome_vgw','nni','stato','data_inst','area','note_prog'];
+const INFO=['cfos','fibra','sit_fo','clienti','licenze','modello','tipo_arm','comune','via','onu','clli_onu','forn','olt','slot','sfp','nome_vgw','nni','stato','data_inst','area','note_prog'];
 const LS='cercacab_v1';
 let S={headers:[],rows:[],map:{},name:''};
 let WB=null;
@@ -216,7 +221,7 @@ function guess(headers){
     if(saved[k]&&headers.includes(saved[k])){m[k]=headers.indexOf(saved[k]);used.add(m[k]);continue}
   }
   // prima i campi IMS (più specifici), poi gli altri
-  const order=['ip_ims','gw_ims','mask_ims','vlan_ims','dns1','dns2','ip_vg','gw','mask','vlan_mgmt','clli','clli_onu','arl','centrale',...FIELDS.map(f=>f[0])].filter((k,i,a)=>a.indexOf(k)===i);
+  const order=['i_data','i_onu','i_ubic','i_mos','i_ditta','ip_ims','gw_ims','mask_ims','vlan_ims','dns1','dns2','ip_vg','gw','mask','vlan_mgmt','clli','clli_onu','arl','centrale',...FIELDS.map(f=>f[0])].filter((k,i,a)=>a.indexOf(k)===i);
   for(const k of order){ if(m[k]!=null) continue;
     const res=FIELDS.find(f=>f[0]===k)[2];
     outer: for(const re of res){for(let i=0;i<H.length;i++){if(!used.has(i)&&re.test(H[i])){m[k]=i;used.add(i);break outer}}}
@@ -289,6 +294,10 @@ function cenBox(r){const a=v(r,'pos_a'),b=v(r,'pos_olt'),p=v(r,'porta_olt');if(!
    ${a?`<div class="p"><b class="copy" data-c="${esc(a)}">${esc(a)}</b><span>POS A · arrivo cavo</span></div>`:''}
    ${isR?`<div class="p"><b style="background:#ff9f1a">RANI-A</b><span>nessuna porta OLT da collegare</span></div>`:(b?`<div class="p"><b class="copy" data-c="${esc(b)}">${esc(b)}</b><span>Porta OLT (ripartitore)${p?' · porta '+esc(p):''}</span></div>`:'<div class="p"><span>Porta OLT non indicata nel file</span></div>')}
   </div>`}
+function instBox(r){const K=[['i_data','Data installazione'],['i_onu','Tipo ONU'],['i_ubic','Sopralzo / Interrato'],['i_mos','MOS / MOI'],['i_ditta','Ditta di realizzazione']];
+  if(!K.some(([k])=>S.map[k]!==''&&S.map[k]!=null))return'';
+  const rows=K.map(([k,l])=>{const x=v(r,k);return `<div class="f"><span class="l">${l}</span><span class="txtv${x?' copy':''}" ${x?`data-c="${esc(x)}"`:''}>${x?esc(x):'<span class="note">—</span>'}</span></div>`}).join('');
+  return `<details><summary>🛠 Installazione (data, ONU, MOS/MOI, ditta)</summary>${rows}</details>`}
 function raniBadge(r){const x=v(r,'rani');if(!x)return'';const si=/^s/i.test(x);
   return `<span style="display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border-radius:14px;font-weight:800;font-size:14px;background:${si?'#ff9f1a':'#2a3a4b'};color:${si?'#231300':'#cfe0ee'}">RANI: ${si?'SÌ':'NO'}</span><span class="note">${esc(v(r,'sit_fo'))}</span>`}
 function cli(r){const c=v(r,'clienti'),l=v(r,'licenze');if(!c&&!l)return'';
@@ -313,6 +322,7 @@ function card(r){
    ${dns||v(r,'dns1')?`<div class="sec-t">Parte finale IP DNS_1 – spunta</div>${dns?`<span class="dns copy" data-c="${esc(dns)}">${esc(dns)}</span>`:''} <span class="note">${esc(v(r,'dns1'))}${v(r,'dns2')?' · sec. '+esc(v(r,'dns2')):''}</span>`:''}
    ${clli?`<div class="sec-t">CLLi RNM Voice Gateway (14 caratteri)</div><div class="clli copy" data-c="${esc(clli)}">${esc(clli)}</div>`:''}
    ${info(r)}
+   ${instBox(r)}
    <details><summary>Riga completa</summary><table>${S.headers.map((h,i)=>r[i]?`<tr><td>${esc(h)}</td><td class="copy" data-c="${esc(r[i])}">${esc(r[i])}</td></tr>`:'').join('')}</table></details>
   </div>`;
 }
@@ -354,6 +364,7 @@ function cardAe(r){
      <div class="ae-nb">N.B. ETH1 solo ed esclusivamente con porta elettrica 1 (es. router FWA). Il dato non è nel progetto: verifica in campo.</div></div>
    </div>
    ${info(r)}
+   ${instBox(r)}
    <details><summary>Riga completa</summary><table>${S.headers.map((h,i)=>r[i]?`<tr><td>${esc(h)}</td><td class="copy" data-c="${esc(r[i])}">${esc(r[i])}</td></tr>`:'').join('')}</table></details>
   </div>`;
 }
@@ -472,8 +483,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v8';
+const VERSION='v9';
 const NOVITA=[
+ ['v9','16/12/2026',['Nuova sezione «Installazione» in fondo alla scheda: data installazione, tipo ONU (Alcatel/Huawei/Selta), sopralzo/interrato, MOS/MOI, ditta di realizzazione']],
  ['v8','16/12/2026',['Collegamento in centrale: POS A (arrivo cavo) e Porta OLT sul ripartitore, con la porta OLT','Se c\'è RANI-A al posto della porta OLT, lo strumento lo segnala']],
  ['v7','16/12/2026',['Indirizzo dell\'apparato cliccabile: «Portami qui» apre Google Maps']],
  ['v6','16/12/2026',['Rani SÌ/NO (con la Situazione FO) sotto il nome dell\'armadio, nella finestra Aethra e nell\'immagine']],
