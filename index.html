@@ -65,6 +65,11 @@ main{padding:12px 12px 80px}
 .brand{display:flex;align-items:center;gap:8px;margin-bottom:6px}
 .brand img{height:30px;width:auto;display:block}
 .brand span{font:600 13px/1 system-ui,sans-serif;letter-spacing:.32em;color:#9fd3f0}
+.cen{margin:8px 0;padding:10px;border-radius:10px;background:#16263a;border:1px solid #2f4c6e}
+.cen h4{margin:0 0 6px;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#9fd3f0}
+.cen .p{display:flex;align-items:center;gap:8px;margin:4px 0}
+.cen .p b{font:700 17px ui-monospace,Menlo,monospace;background:var(--box);color:var(--boxt);padding:5px 8px;border-radius:6px}
+.cen .p span{font-size:12px;color:var(--mut)}
 .wrn{background:#3a2a10;color:#ffd27a;border-radius:8px;padding:8px 10px;font-size:14px;margin:6px 0}
 .txtv{text-align:right;font-weight:600;word-break:break-word}
 .dns{display:inline-block;background:var(--blu);color:#fff;padding:5px 10px;border-radius:6px;font-weight:700}
@@ -145,6 +150,11 @@ const FIELDS=[
  ['via','Via',[/^via$/]],
  ['note_prog','Note progetto',[/^note$/,/^note progetto$/]],
  ['rani','Rani',[/^rani$/]],
+ ['pos_a','Centrale POS A (cavo)',[/^centrale pos a/]],
+ ['pos_olt','Centrale Porta OLT (ripartitore)',[/^centrale porta olt/]],
+ ['porta_olt','Porta OLT',[/^porta olt$/]],
+ ['cfos','C-FOS',[/^c-fos$/]],
+ ['fibra','Fibra',[/^fibra$/]],
  ['sit_fo','Situazione FO',[/^situazione fo$/]],
  ['clienti','Clienti da collegare',[/^clienti da collegare$/,/clienti/,/^totale$/]],
  ['licenze','Licenze VGW',[/^licenze vgw$/,/licenze/]],
@@ -161,7 +171,7 @@ const FIELDS=[
  ['data_inst','Data installazione',[/^data di installazione$/]],
  ['area','Area cavo',[/aree? cavo/]],
 ];
-const INFO=['sit_fo','clienti','licenze','modello','ubic','tipo_arm','comune','via','onu','clli_onu','forn','olt','slot','sfp','nome_vgw','nni','stato','data_inst','area','note_prog'];
+const INFO=['cfos','fibra','sit_fo','clienti','licenze','modello','ubic','tipo_arm','comune','via','onu','clli_onu','forn','olt','slot','sfp','nome_vgw','nni','stato','data_inst','area','note_prog'];
 const LS='cercacab_v1';
 let S={headers:[],rows:[],map:{},name:''};
 let WB=null;
@@ -273,6 +283,12 @@ function mapsUrl(r){const via=v(r,'via'),com=v(r,'comune');if(!via&&!com)return'
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([via,com].filter(Boolean).join(', '))}
 function mapsBtn(r){const u=mapsUrl(r);if(!u)return'';const via=v(r,'via'),com=v(r,'comune');
   return `<a href="${u}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;margin:6px 0;padding:10px 12px;border-radius:10px;background:#1f3b2a;color:#bff5cf;text-decoration:none;font-weight:700;font-size:15px">📍 <span style="flex:1">${esc([via,com].filter(Boolean).join(', '))}</span><span style="font-size:13px;background:#3ccf6e;color:#062;padding:4px 8px;border-radius:8px">Portami qui</span></a>`}
+function cenBox(r){const a=v(r,'pos_a'),b=v(r,'pos_olt'),p=v(r,'porta_olt');if(!a&&!b)return'';
+  const isR=/rani/i.test(b);
+  return `<div class="cen"><h4>🔌 Collegamento in centrale</h4>
+   ${a?`<div class="p"><b class="copy" data-c="${esc(a)}">${esc(a)}</b><span>POS A · arrivo cavo</span></div>`:''}
+   ${isR?`<div class="p"><b style="background:#ff9f1a">RANI-A</b><span>nessuna porta OLT da collegare</span></div>`:(b?`<div class="p"><b class="copy" data-c="${esc(b)}">${esc(b)}</b><span>Porta OLT (ripartitore)${p?' · porta '+esc(p):''}</span></div>`:'<div class="p"><span>Porta OLT non indicata nel file</span></div>')}
+  </div>`}
 function raniBadge(r){const x=v(r,'rani');if(!x)return'';const si=/^s/i.test(x);
   return `<span style="display:inline-block;margin:4px 6px 0 0;padding:4px 10px;border-radius:14px;font-weight:800;font-size:14px;background:${si?'#ff9f1a':'#2a3a4b'};color:${si?'#231300':'#cfe0ee'}">RANI: ${si?'SÌ':'NO'}</span><span class="note">${esc(v(r,'sit_fo'))}</span>`}
 function cli(r){const c=v(r,'clienti'),l=v(r,'licenze');if(!c&&!l)return'';
@@ -287,7 +303,7 @@ function fld(l,val){return `<div class="f"><span class="l">${l}</span>${octs(val
 function card(r){
   const arl=v(r,'arl'),clli=v(r,'clli'),cen=v(r,'centrale'),dns=v(r,'dns');
   return `<div class="card">
-   <div class="ttl"><b class="copy" data-c="${esc(arl)}">${esc(arl||'—')}</b><span>${esc(cen)}</span></div>${raniBadge(r)}${cli(r)}${mapsBtn(r)}
+   <div class="ttl"><b class="copy" data-c="${esc(arl)}">${esc(arl||'—')}</b><span>${esc(cen)}</span></div>${raniBadge(r)}${cli(r)}${mapsBtn(r)}${cenBox(r)}
    ${warn(r)}
 
    ${has(['ip_vg','gw','mask','vlan_mgmt'])?`<div class="sec-t">Colonna sinistra – Management</div>
@@ -311,7 +327,7 @@ function cardAe(r){
   const d1=v(r,'dns1');const fin=(d1.split('.').pop()||'').trim();
   const opts=[['CE','56'],['SUD','58'],['NO','60'],['NE','62'],['CE','57'],['SUD','59'],['NO','61'],['NE','63']];
   return `<div class="card">
-   <div class="ttl"><b class="copy" data-c="${esc(arl)}">${esc(arl||'—')}</b><span>${esc(cen)}</span></div>${raniBadge(r)}${cli(r)}${mapsBtn(r)}
+   <div class="ttl"><b class="copy" data-c="${esc(arl)}">${esc(arl||'—')}</b><span>${esc(cen)}</span></div>${raniBadge(r)}${cli(r)}${mapsBtn(r)}${cenBox(r)}
    ${warn(r)}
    <div class="ae">
     <div class="ae-t">Voice Gateway Aethra Padre VG-CAB-32 o 8</div>
@@ -344,7 +360,7 @@ function cardAe(r){
 function cardAny(r){return VIEW==='ae'?cardAe(r):card(r)}
 function asText(r){
   const L=(l,k)=>{const x=v(r,k);return x?`${l}: ${x}\n`:''};
-  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Rani','rani')+L('Clienti da collegare','clienti');
+  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Rani','rani')+L('Centrale POS A','pos_a')+L('Centrale Porta OLT','pos_olt')+L('Porta OLT','porta_olt')+L('Clienti da collegare','clienti');
 }
 function render(rows,missing){
   let h='';
@@ -397,14 +413,14 @@ $('goList').addEventListener('click',runList);
 $('copyList').addEventListener('click',()=>{if(!lastList.length)runList();copy(lastList.map(asText).join('\n'))});
 
 function listImage(rows){
-  const W=1080,P=28,colW=(W-P*3)/2,BH=330,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+P);
+  const W=1080,P=28,colW=(W-P*3)/2,BH=330,EX=48,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+EX+P);
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
   g.fillStyle='#c8102e';g.font='bold 40px Arial';g.fillText('Configurazione Voice Gateway',P,P+40);
   const cen=[...new Set(rows.map(r=>v(r,'centrale')).filter(Boolean))].join(', ');
   g.fillStyle='#444';g.font='24px Arial';g.fillText(`${cen}  ·  ${rows.length} apparati  ·  ${new Date().toLocaleDateString('it-IT')}`,P,P+78);
   rows.forEach((r,i)=>{
-    const x=P+(i%cols)*(colW+P),y=P+100+Math.floor(i/cols)*(BH+P);
+    const x=P+(i%cols)*(colW+P),y=P+100+Math.floor(i/cols)*(BH+EX+P);
     g.fillStyle='#d9534f';g.fillRect(x,y,colW,BH);
     g.fillStyle='#eee';g.fillRect(x+8,y+8,colW-16,52);
     g.fillStyle='#c8102e';g.font='bold 30px Arial';g.fillText(v(r,'arl'),x+18,y+44);
@@ -414,6 +430,7 @@ function listImage(rows){
     L.forEach(([a,b],k)=>{const yy=y+92+k*33;g.fillStyle=k<3?'#ffe9e8':'#e8ecff';g.font='22px Arial';g.fillText(a,x+18,yy);
       g.fillStyle='#fff';g.font='bold 25px monospace';g.fillText(b||'—',x+170,yy)});
     const cln=v(r,'clienti');if(cln){g.fillStyle='#3ccf6e';g.fillRect(x+18,y+BH-50,colW-170,38);g.fillStyle='#062';const isn=/^\d+$/.test(cln);g.font=isn?'bold 22px Arial':'bold 18px Arial';g.fillText(isn?'Clienti da collegare: '+cln:'Clienti: n.d. (non indicati)',x+28,y+BH-24,colW-190)}
+    {const a=v(r,'pos_a'),b=v(r,'pos_olt');if(a||b){g.fillStyle='#16263a';g.fillRect(x+8,y+BH+4,colW-16,40);g.fillStyle='#fff';g.font='bold 20px monospace';g.fillText((a||'—')+'  ↔  '+(b||'—'),x+18,y+BH+31,colW-36)}}
     const d=v(r,'dns');g.fillStyle='#ffe15a';g.fillRect(x+colW-130,y+BH-50,112,38);g.fillStyle='#111';g.font='bold 24px Arial';g.fillText(d||'DNS ?',x+colW-120,y+BH-23);
   });
   return c;
@@ -455,8 +472,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v7';
+const VERSION='v8';
 const NOVITA=[
+ ['v8','16/12/2026',['Collegamento in centrale: POS A (arrivo cavo) e Porta OLT sul ripartitore, con la porta OLT','Se c\'è RANI-A al posto della porta OLT, lo strumento lo segnala']],
  ['v7','16/12/2026',['Indirizzo dell\'apparato cliccabile: «Portami qui» apre Google Maps']],
  ['v6','16/12/2026',['Rani SÌ/NO (con la Situazione FO) sotto il nome dell\'armadio, nella finestra Aethra e nell\'immagine']],
  ['v5','02/12/2026',['Clienti: se il file non ha il numero compare «n.d. – numero clienti non indicato nel file»']],
