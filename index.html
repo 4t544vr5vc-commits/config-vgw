@@ -105,11 +105,23 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
 <main>
   <section id="load" class="card">
     <b>1. Carica il file</b>
-    <p class="note">Carica il file Progetto VGW (.xlsx). Il file viene letto solo sul tuo dispositivo: non viene inviato da nessuna parte.</p>
-    <input id="file" type="file" accept=".xlsx,.xls,.xlsm,.csv,.txt">
+    <p class="note">Carica il file protetto (o l'Excel Progetto VGW). Il file viene letto solo sul tuo dispositivo: non viene inviato da nessuna parte.</p>
+    <input id="file" type="file">
     <div id="sheetBox" class="hide" style="margin-top:10px"><span class="note">Foglio:</span> <select id="sheet"></select></div>
     <div id="msg" class="hide" style="margin-top:10px;padding:10px;border-radius:10px;background:#3a1a1a;color:#ffb4b4;font-size:14px"></div>
+    <div id="pwBox" class="hide" style="margin-top:10px">
+      <p class="note">🔒 File protetto: inserisci la password (te la dà il collega che gestisce lo strumento).</p>
+      <div class="row"><input id="pw" type="password" placeholder="Password" autocomplete="off" style="flex:1;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px"><button id="pwGo" class="grn">Apri</button></div>
+    </div>
     <label class="chk"><input type="checkbox" id="keep" checked> Ricorda i dati su questo telefono</label>
+  </section>
+  <section id="protBox" class="card hide">
+    <b>🔒 Crea file protetto per i colleghi</b>
+    <p class="note">Cifra i dati caricati con una password. Su Teams metti solo questo file, non l'Excel. Senza password il file è illeggibile.</p>
+    <input id="np1" type="password" placeholder="Nuova password (min. 8 caratteri)" autocomplete="new-password" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;margin-bottom:8px">
+    <input id="np2" type="password" placeholder="Ripeti la password" autocomplete="new-password" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px">
+    <div class="row" style="margin-top:8px"><button id="mkProt" class="grn" style="flex:1">Crea file protetto</button></div>
+    <div id="protOut" class="note" style="margin-top:8px"></div>
   </section>
   <section id="mapBox" class="card map hide">
     <b>2. Collega le colonne</b>
@@ -187,7 +199,15 @@ const nh=s=>String(s??'').toLowerCase().replace(/[_\.]/g,' ').replace(/\s+/g,' '
 function toast(t){const e=$('toast');e.textContent=t||'Copiato';e.classList.add('on');setTimeout(()=>e.classList.remove('on'),900)}
 function copy(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast(),()=>{const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast()}catch(e){}a.remove()})}
 
+function idb(){return new Promise((res,rej)=>{try{const q=indexedDB.open('cercacab',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){rej(e)}})}
+async function idbSet(k,v){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>rej(t.error)})}
+async function idbGet(k){const d=await idb();return new Promise((res,rej)=>{const t=d.transaction('kv','readonly');const q=t.objectStore('kv').get(k);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function idbDel(k){try{const d=await idb();d.transaction('kv','readwrite').objectStore('kv').delete(k)}catch(e){}}
 function save(){
+  if(!$('keep').checked){idbDel('S');try{localStorage.removeItem(LS)}catch(e){}return}
+  idbSet('S',S).then(()=>{try{localStorage.removeItem(LS)}catch(e){}}).catch(()=>saveLS());
+}
+function saveLS(){
   if(!$('keep').checked){try{localStorage.removeItem(LS)}catch(e){}return}
   try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){
     // troppo grande: tengo solo le colonne collegate
@@ -197,8 +217,24 @@ function save(){
       localStorage.setItem(LS,JSON.stringify(slim));S=slim;
     }catch(e2){toast('Memoria piena: dati non salvati')}}
 }
-function restore(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d&&d.rows&&d.rows.length){S=d;ready();return true}}catch(e){}return false}
+async function restore(){
+  try{const d=await idbGet('S');if(d&&d.rows&&d.rows.length){S=d;ready();return true}}catch(e){}
+  try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d&&d.rows&&d.rows.length){S=d;ready();save();return true}}catch(e){}
+  return false}
 
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function keyFrom(pw,salt,it){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:it,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function gz(u,dec){const cs=dec?new DecompressionStream('gzip'):new CompressionStream('gzip');return new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(cs)).arrayBuffer())}
+async function protect(obj,pw){const it=250000,salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  let u=new TextEncoder().encode(JSON.stringify(obj));const z=typeof CompressionStream!=='undefined';if(z)u=await gz(u,false);
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await keyFrom(pw,salt,it),u));
+  return 'VGW1\n'+JSON.stringify({z,it,salt:b64(salt),iv:b64(iv),ct:b64(ct)})}
+async function unprotect(txt,pw){const o=JSON.parse(txt.slice(5));let u;
+  try{u=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},await keyFrom(pw,unb64(o.salt),o.it),unb64(o.ct)))}catch(e){throw new Error('pw')}
+  if(o.z)u=await gz(u,true);return JSON.parse(new TextDecoder().decode(u))}
+let PROT=null;
 function pickHeader(aoa){
   let best=0,bi=0;
   for(let i=0;i<Math.min(20,aoa.length);i++){const c=(aoa[i]||[]).filter(v=>typeof v==='string'&&v.trim()&&isNaN(v)).length;if(c>best){best=c;bi=i}}
@@ -247,6 +283,7 @@ function v(r,k){let x=String(raw(r,k)).trim();
   return x}
 
 function ready(){
+  $('protBox').classList.add('hide');$('pwBox').classList.add('hide');
   $('load').classList.add('hide');$('mapBox').classList.add('hide');
   $('searchBar').classList.remove('hide');
   {const d=projDate();$('info').textContent=`${S.rows.length} armadi`+(d?` · progetto ${d}`:'')}
@@ -396,6 +433,8 @@ $('file').addEventListener('change',e=>{
   const rd=new FileReader();
   rd.onload=ev=>{
     const u=new Uint8Array(ev.target.result);
+    if(u[0]===86&&u[1]===71&&u[2]===87&&u[3]===49){PROT=new TextDecoder().decode(u);$('msg').classList.add('hide');$('mapBox').classList.add('hide');$('pwBox').classList.remove('hide');$('pw').value='';$('pw').focus();return}
+    $('pwBox').classList.add('hide');
     const isOle=u[0]===0xD0&&u[1]===0xCF&&u[2]===0x11&&u[3]===0xE0;
     const txt=isOle?new TextDecoder('utf-16le').decode(u.slice(0,Math.min(u.length,200000))):'';
     if(isOle&&/(EncryptedPackage|DRMEncrypted|EncryptionInfo)/.test(txt)){err('⛔ Questo file è cifrato (etichetta di riservatezza aziendale). Va salvato come CSV UTF-8 da Excel sul PC, poi carica il CSV.');return}
@@ -407,18 +446,43 @@ $('file').addEventListener('change',e=>{
     names.forEach(n=>{const ref=WB.Sheets[n]['!ref'];if(ref){const R=XLSX.utils.decode_range(ref).e.r;if(R>bn){bn=R;best=n}}});
     $('sheet').innerHTML=names.map(n=>`<option>${esc(n)}</option>`).join('');
     $('sheet').value=best;$('sheetBox').classList.toggle('hide',names.length<2);
-    loadSheet(best);
+    loadSheet(best);S.src='excel';
   };
   rd.readAsArrayBuffer(f);
 });
-$('sheet').addEventListener('change',e=>loadSheet(e.target.value));
+$('sheet').addEventListener('change',e=>{loadSheet(e.target.value);S.src='excel'});
+async function openProt(){const pw=$('pw').value;if(!pw){toast('Scrivi la password');return}
+  $('pwGo').textContent='…';
+  try{const o=await unprotect(PROT,pw);S={name:o.name,headers:o.headers,rows:o.rows,map:o.map,src:'vgw',date:o.date};
+    $('pwBox').classList.add('hide');PROT=null;save();ready();toast('File aperto')}
+  catch(e){err(e.message==='pw'?'⛔ Password errata.':'⛔ File non valido: '+e.message)}
+  finally{$('pwGo').textContent='Apri'}}
+$('pwGo').addEventListener('click',openProt);
+$('pw').addEventListener('keydown',e=>{if(e.key==='Enter')openProt()});
+$('mkProt').addEventListener('click',async()=>{
+  const a=$('np1').value,b=$('np2').value;
+  if(a.length<8){$('protOut').textContent='⛔ La password deve avere almeno 8 caratteri.';return}
+  if(a!==b){$('protOut').textContent='⛔ Le due password non coincidono.';return}
+  $('mkProt').textContent='Creo il file…';
+  try{const t=new Date(),d=[t.getDate(),t.getMonth()+1].map(x=>String(x).padStart(2,'0')).join('-')+'-'+t.getFullYear(),pd=projDate();
+    const txt=await protect({name:S.name,headers:S.headers,rows:S.rows,map:S.map,date:(pd||d).replace(/\//g,'-')},a);
+    const name='VGW_protetto_'+d+'.txt',blob=new Blob([txt],{type:'text/plain'});
+    const f=new File([blob],name,{type:'text/plain'});
+    let shared=false;
+    try{if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});shared=true}}catch(e){if(e&&e.name==='AbortError')shared=true}
+    if(!shared){const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=name;document.body.appendChild(l);l.click();setTimeout(()=>{URL.revokeObjectURL(l.href);l.remove()},2000)}
+    $('protOut').innerHTML='✅ Creato <b>'+esc(name)+'</b>. Salvalo e caricalo su Teams nella cartella VGW. La password dalla solo a voce o in privato.';
+    $('np1').value=$('np2').value='';
+  }catch(e){$('protOut').textContent='⛔ Errore: '+e.message}
+  finally{$('mkProt').textContent='Crea file protetto'}
+});
 $('saveMap').addEventListener('click',()=>{
   $('map').querySelectorAll('select').forEach(s=>S.map[s.dataset.k]=s.value===''?'':Number(s.value));
   const byName={};for(const k in S.map)if(S.map[k]!=='')byName[k]=S.headers[S.map[k]];
   try{localStorage.setItem(LS+'_map',JSON.stringify(byName))}catch(e){}
   save();ready();
 });
-let rc=0;$('reset').addEventListener('click',()=>{if(!rc++){$('reset').textContent='Sicuro? Tocca ancora';return}try{localStorage.removeItem(LS);localStorage.removeItem(LS+'_map');localStorage.removeItem(LS+'_extra')}catch(e){}location.reload()});
+let rc=0;$('reset').addEventListener('click',()=>{if(!rc++){$('reset').textContent='Sicuro? Tocca ancora';return}try{localStorage.removeItem(LS);localStorage.removeItem(LS+'_map');localStorage.removeItem(LS+'_extra')}catch(e){}idbDel('S').then(()=>location.reload())});
 let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{const q=$('q').value;q.trim()?render(find(q)):($('out').innerHTML='')},150)});
 $('goList').addEventListener('click',runList);
 $('copyList').addEventListener('click',()=>{if(!lastList.length)runList();copy(lastList.map(asText).join('\n'))});
@@ -483,8 +547,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v9';
+const VERSION='v10';
 const NOVITA=[
+ ['v10','16/12/2026',['File protetto con password: ⚙︎ → «Crea file protetto» (solo per chi carica l\'Excel); i colleghi caricano il file protetto e mettono la password una volta','Dati salvati nella memoria grande del telefono: niente più «memoria piena»']],
  ['v9','16/12/2026',['Nuova sezione «Installazione» in fondo alla scheda: data installazione, tipo ONU (Alcatel/Huawei/Selta), sopralzo/interrato, MOS/MOI, ditta di realizzazione']],
  ['v8','16/12/2026',['Collegamento in centrale: POS A (arrivo cavo) e Porta OLT sul ripartitore, con la porta OLT','Se c\'è RANI-A al posto della porta OLT, lo strumento lo segnala']],
  ['v7','16/12/2026',['Indirizzo dell\'apparato cliccabile: «Portami qui» apre Google Maps']],
@@ -497,7 +562,7 @@ const NOVITA=[
 ];
 function renderVer(){const f=$('ver');if(!f)return;
   f.innerHTML=`<details><summary>Versione ${VERSION} · Novità</summary>${NOVITA.map(([v,d,l])=>`<div style="margin-top:8px"><b>${v}</b> <span class="note">${d}</span><ul style="margin:4px 0 0 18px;padding:0">${l.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</details>`}
-function projDate(){const ks=Object.keys(S.map||{});let i=S.map&&S.map.data_prog;
+function projDate(){if(S.src==='vgw'&&S.date)return S.date.replace(/-/g,'/');const ks=Object.keys(S.map||{});let i=S.map&&S.map.data_prog;
   if(i===''||i==null){i=S.headers.findIndex(h=>/data ric/i.test(h));if(i<0)return''}
   let best=0,bs='';for(const r of S.rows){const m=String(r[i]||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);if(!m)continue;
     const y=m[3].length===2?2000+ +m[3]:+m[3];const t=y*10000+(+m[2])*100+(+m[1]);if(t>best){best=t;bs=`${m[1].padStart(2,'0')}/${m[2].padStart(2,'0')}/${y}`}}
@@ -505,10 +570,10 @@ function projDate(){const ks=Object.keys(S.map||{});let i=S.map&&S.map.data_prog
 function tab(w){['Single','List'].forEach(n=>{$('t'+n).classList.toggle('on',n===w);$('p'+n).classList.toggle('hide',n!==w)})}
 $('tSingle').onclick=()=>tab('Single');$('tList').onclick=()=>tab('List');
 $('tView').onclick=()=>{VIEW=VIEW==='ae'?'semplice':'ae';try{localStorage.setItem(LS+'_view',VIEW)}catch(e){};$('tView').textContent=VIEW==='ae'?'Vista':'Aethra';const q=$('q').value;if(!$('pList').classList.contains('hide'))runList();else if(q.trim())render(find(q))};
-$('tSet').onclick=()=>{$('load').classList.remove('hide');showMap();window.scrollTo(0,0)};
+$('tSet').onclick=()=>{$('load').classList.remove('hide');if(S.src!=='vgw')showMap();$('protBox').classList.toggle('hide',!(S.rows&&S.rows.length&&S.src!=='vgw'));window.scrollTo(0,0)};
 document.addEventListener('click',e=>{const c=e.target.closest('.copy');if(c&&c.dataset.c)copy(c.dataset.c)});
 renderVer();
-if(!restore()&&window.PRELOAD){S=window.PRELOAD;if(!S.map||!Object.keys(S.map).length)S.map=guess(S.headers);ready()}
+restore().then(ok=>{if(!ok&&window.PRELOAD){S=window.PRELOAD;if(!S.map||!Object.keys(S.map).length)S.map=guess(S.headers);ready()}});
 </script>
 </body>
 </html>
