@@ -120,7 +120,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
   </section>
   <section id="load" class="card">
     <b>1. Carica il file</b>
-    <p class="note">Excel (.xlsx/.xls) o CSV <u>non protetto</u>. Il file resta sul telefono: non viene inviato da nessuna parte.</p>
+    <p class="note">Excel (.xlsx/.xls) o CSV <u>non protetto</u>. Un PDF o un Word scelto qui va nella Normativa. Il file resta sul telefono: non viene inviato da nessuna parte.</p>
     <input id="file" type="file">
     <div id="sheetBox" class="hide" style="margin-top:10px"><span class="note">Foglio:</span> <select id="sheet"></select></div>
     <div id="msg" class="hide" style="margin-top:10px;padding:10px;border-radius:10px;background:#3a1a1a;color:#ffb4b4;font-size:14px"></div>
@@ -496,6 +496,11 @@ function runList(){
 // eventi
 $('file').addEventListener('change',e=>{
   const f=e.target.files[0]; if(!f) return;
+  if(/\.(pdf|docx?|jpe?g|png|heic|txt|pptx?)$/i.test(f.name)){e.target.value='';addDocs([f]).then(()=>{
+    $('msg').classList.add('hide');$('mapBox').classList.add('hide');
+    if(S.rows&&S.rows.length){$('protBox').classList.remove('hide');setTimeout(()=>$('protBox').scrollIntoView({behavior:'smooth'}),200)}
+    toast('📘 Aggiunto alla normativa');
+    $('protOut').innerHTML='📘 <b>'+esc(f.name)+'</b> aggiunto alla normativa. Ora scrivi la password e tocca «Crea file protetto».'});return}
   const rd=new FileReader();
   rd.onload=ev=>{
     const u=new Uint8Array(ev.target.result);
@@ -615,8 +620,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v15';
+const VERSION='v16';
 const NOVITA=[
+ ['v16','17/12/2026',['Normativa più semplice: un PDF/Word scelto in «Carica il file» va direttamente nella normativa (non viene più letto come tabella)','«Crea file protetto» disponibile anche dopo l\'accesso con password: per aggiungere la normativa non serve ricaricare l\'Excel']],
  ['v15','17/12/2026',['Schermata password: pulsante «Ho l\'Excel: crea un nuovo file protetto / cambia password» per chi gestisce i dati (serve avere l\'Excel)']],
  ['v14','17/12/2026',['Schermata password: pulsante 👁 per vedere cosa si scrive, messaggio «Controllo la password…» e avviso chiaro se è sbagliata','Spazi all\'inizio o alla fine della password non bloccano più l\'accesso','Creazione file protetto: niente password suggerite in automatico dall\'iPhone, opzione «Mostra la password»']],
  ['v13','17/12/2026',['Avviso di riservatezza: i dati sono di proprietà di FiberCop e non vanno divulgati (schermata password, fondo pagina, immagine e testo copiato della Lista)']],
@@ -644,7 +650,7 @@ function tab(w){['Single','List','Doc'].forEach(n=>{$('t'+n).classList.toggle('o
   if(w==='Doc')showDocs();else if(w==='Single'){const q=$('q').value;q.trim()?render(find(q)):$('out').innerHTML=''}else if(lastList.length)render(lastList,[],true)}
 $('tSingle').onclick=()=>tab('Single');$('tList').onclick=()=>tab('List');$('tDoc').onclick=()=>tab('Doc');
 $('tView').onclick=()=>{VIEW=VIEW==='ae'?'semplice':'ae';try{localStorage.setItem(LS+'_view',VIEW)}catch(e){};$('tView').textContent=VIEW==='ae'?'Vista':'Aethra';const q=$('q').value;if(!$('pList').classList.contains('hide'))runList();else if(q.trim())render(find(q))};
-$('tSet').onclick=()=>{$('load').classList.remove('hide');$('logout').classList.toggle('hide',S.src!=='vgw');renderDocAdm();if(S.src!=='vgw')showMap();$('protBox').classList.toggle('hide',!(S.rows&&S.rows.length&&S.src!=='vgw'));window.scrollTo(0,0)};
+$('tSet').onclick=()=>{$('load').classList.remove('hide');$('logout').classList.toggle('hide',S.src!=='vgw');renderDocAdm();if(S.src!=='vgw')showMap();$('protBox').classList.toggle('hide',!(S.rows&&S.rows.length));window.scrollTo(0,0)};
 document.addEventListener('click',e=>{const c=e.target.closest('.copy');if(c&&c.dataset.c)copy(c.dataset.c)});
 renderVer();
 // ===== Normativa =====
@@ -661,10 +667,11 @@ function openDoc(i){const d=(S.docs||[])[i];if(!d)return;
   setTimeout(()=>URL.revokeObjectURL(url),60000)}
 function renderDocAdm(){const e=$('docAdm');if(!e)return;const d=S.docs||[];
   e.innerHTML=d.length?d.map((x,i)=>`<div class="docb"><span>${docIco(x)} ${esc(x.name)} <span class="note">· ${docKB(x)} KB</span></span><button class="sec" data-deldoc="${i}">✕</button></div>`).join(''):'<span class="note">Nessun documento.</span>'}
-$('docIn').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;S.docs=S.docs||[];
-  for(const f of fs){const u=new Uint8Array(await f.arrayBuffer());const o={name:f.name,type:f.type||'',b64:b64(u)};
+async function addDocs(fs){S.docs=S.docs||[];
+  for(const f of fs){const u=new Uint8Array(await f.arrayBuffer());const t=f.type||(/\.pdf$/i.test(f.name)?'application/pdf':'');const o={name:f.name,type:t,b64:b64(u)};
     const j=S.docs.findIndex(x=>x.name===f.name);if(j>=0)S.docs[j]=o;else S.docs.push(o)}
-  e.target.value='';save();renderDocAdm();toast('Normativa aggiunta')});
+  save();renderDocAdm()}
+$('docIn').addEventListener('change',async e=>{const fs=[...e.target.files];if(!fs.length)return;await addDocs(fs);e.target.value='';toast('Normativa aggiunta')});
 document.addEventListener('click',e=>{const a=e.target.closest('[data-doc]');if(a){openDoc(+a.dataset.doc);return}
   const b=e.target.closest('[data-deldoc]');if(b){S.docs.splice(+b.dataset.deldoc,1);save();renderDocAdm()}});
 
