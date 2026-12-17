@@ -115,6 +115,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
     <div class="row"><input id="lpw" type="password" placeholder="Password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px"><button id="leye" class="sec" type="button" title="Mostra password">👁</button><button id="lgo" class="grn">Entra</button></div>
     <label class="chk"><input type="checkbox" id="lkeep"> Resta collegato su questo telefono (non chiedere più la password fino al prossimo aggiornamento)</label>
     <div id="lmsg" style="margin-top:10px;font-size:16px;font-weight:700"></div>
+    <button id="ladm" class="sec" style="width:100%;margin-top:12px;font-size:14px">📂 Ho l'Excel: crea un nuovo file protetto / cambia password</button>
     <div class="riserv">⚠️ Dati riservati di proprietà di FiberCop S.p.A., destinati esclusivamente al personale autorizzato per le attività di installazione e configurazione. È vietata qualsiasi divulgazione, copia o diffusione, anche parziale, a soggetti non autorizzati. Inserendo la password confermi di essere autorizzato.</div>
   </section>
   <section id="load" class="card">
@@ -546,6 +547,7 @@ $('saveMap').addEventListener('click',()=>{
   const byName={};for(const k in S.map)if(S.map[k]!=='')byName[k]=S.headers[S.map[k]];
   try{localStorage.setItem(LS+'_map',JSON.stringify(byName))}catch(e){}
   save();ready();
+  if(typeof ADMIN!=='undefined'&&ADMIN){ADMIN=false;$('tSet').click();setTimeout(()=>{$('protBox').scrollIntoView({behavior:'smooth'});$('np1').focus()},300)}
 });
 let rc=0;$('reset').addEventListener('click',()=>{if(!rc++){$('reset').textContent='Sicuro? Tocca ancora';return}try{localStorage.removeItem(LS);localStorage.removeItem(LS+'_map');localStorage.removeItem(LS+'_extra')}catch(e){}idbDel('S').then(()=>location.reload())});
 let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{const q=$('q').value;q.trim()?render(find(q)):($('out').innerHTML='')},150)});
@@ -613,8 +615,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v14';
+const VERSION='v15';
 const NOVITA=[
+ ['v15','17/12/2026',['Schermata password: pulsante «Ho l\'Excel: crea un nuovo file protetto / cambia password» per chi gestisce i dati (serve avere l\'Excel)']],
  ['v14','17/12/2026',['Schermata password: pulsante 👁 per vedere cosa si scrive, messaggio «Controllo la password…» e avviso chiaro se è sbagliata','Spazi all\'inizio o alla fine della password non bloccano più l\'accesso','Creazione file protetto: niente password suggerite in automatico dall\'iPhone, opzione «Mostra la password»']],
  ['v13','17/12/2026',['Avviso di riservatezza: i dati sono di proprietà di FiberCop e non vanno divulgati (schermata password, fondo pagina, immagine e testo copiato della Lista)']],
  ['v12','17/12/2026',['Accesso con password: il link GitHub apre una schermata di accesso e i dati arrivano dal file cifrato dati.vgw pubblicato accanto alla pagina','«Resta collegato su questo telefono»: la password non viene richiesta di nuovo finché non arriva un aggiornamento dei dati','Nuova scheda 📘 Normativa: i documenti (PDF, Word, immagini) sono cifrati dentro dati.vgw','Cifratura più robusta (600.000 iterazioni) e password di almeno 10 caratteri','⚙︎ → «Esci e cancella i dati da questo telefono»']],
@@ -684,6 +687,9 @@ async function unlockRemote(){const pw=$('lpw').value;if(!pw){lmsg('Scrivi la pa
 $('leye').addEventListener('click',()=>{const i=$('lpw');i.type=i.type==='password'?'text':'password'});
 $('npShow').addEventListener('change',e=>{$('np1').type=$('np2').type=e.target.checked?'text':'password'});
 $('lgo').addEventListener('click',unlockRemote);
+let ADMIN=false;
+$('ladm').addEventListener('click',()=>{ADMIN=true;$('lock').classList.add('hide');$('load').classList.remove('hide');
+  $('info').textContent='Carica l\'Excel';toast('Scegli il file Excel del progetto');window.scrollTo(0,0)});
 $('lpw').addEventListener('keydown',e=>{if(e.key==='Enter')unlockRemote()});
 let lc=0;$('logout').addEventListener('click',()=>{if(!lc++){$('logout').textContent='Sicuro? Tocca ancora';return}
   try{localStorage.removeItem(LS)}catch(e){}idbDel('S').then(()=>location.reload())});
