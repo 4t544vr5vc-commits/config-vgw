@@ -90,6 +90,7 @@ td:first-child{color:var(--mut);width:42%}
 #lock b{font-size:18px}
 .docb{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px dashed #263646}
 .docb span{word-break:break-word}
+.riserv{margin:10px 0 0;padding:8px 10px;border-radius:8px;background:#2a1418;border:1px solid #6b2a33;color:#f3c4ca;font-size:12.5px;line-height:1.35}
 label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut);margin-top:8px}
 </style>
 </head>
@@ -114,6 +115,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
     <div class="row"><input id="lpw" type="password" placeholder="Password" autocomplete="current-password" style="flex:1;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px"><button id="lgo" class="grn">Entra</button></div>
     <label class="chk"><input type="checkbox" id="lkeep"> Resta collegato su questo telefono (non chiedere più la password fino al prossimo aggiornamento)</label>
     <div id="lmsg" style="margin-top:8px;color:#ffb4b4;font-size:14px"></div>
+    <div class="riserv">⚠️ Dati riservati di proprietà di FiberCop S.p.A., destinati esclusivamente al personale autorizzato per le attività di installazione e configurazione. È vietata qualsiasi divulgazione, copia o diffusione, anche parziale, a soggetti non autorizzati. Inserendo la password confermi di essere autorizzato.</div>
   </section>
   <section id="load" class="card">
     <b>1. Carica il file</b>
@@ -153,6 +155,7 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
  <p class="note" style="color:#ddd;margin:4px 0 8px">Tocca "Condividi": si apre la finestra per salvarla o mandarla.</p>
  <img id="imgOut" style="width:100%;border-radius:8px;display:block" alt="Lista configurazioni VGW">
 </div>
+<div class="riserv" style="margin:0 12px 10px">🔒 Dati riservati di proprietà di FiberCop S.p.A., destinati esclusivamente al personale autorizzato per le attività di installazione e configurazione. È vietata qualsiasi divulgazione, copia o diffusione, anche parziale, a soggetti non autorizzati.</div>
 <div id="ver" class="note" style="padding:0 14px 30px"></div>
 <div class="toast" id="toast">Copiato</div>
 
@@ -546,10 +549,10 @@ $('saveMap').addEventListener('click',()=>{
 let rc=0;$('reset').addEventListener('click',()=>{if(!rc++){$('reset').textContent='Sicuro? Tocca ancora';return}try{localStorage.removeItem(LS);localStorage.removeItem(LS+'_map');localStorage.removeItem(LS+'_extra')}catch(e){}idbDel('S').then(()=>location.reload())});
 let tmr;$('q').addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(()=>{const q=$('q').value;q.trim()?render(find(q)):($('out').innerHTML='')},150)});
 $('goList').addEventListener('click',runList);
-$('copyList').addEventListener('click',()=>{if(!lastList.length)runList();copy(lastList.map(asText).join('\n'))});
+$('copyList').addEventListener('click',()=>{if(!lastList.length)runList();copy(lastList.map(asText).join('\n')+'\nRISERVATO – Dati di proprietà di FiberCop S.p.A. Vietata la divulgazione a soggetti non autorizzati.')});
 
 function listImage(rows){
-  const W=1080,P=28,colW=(W-P*3)/2,BH=330,EX=48,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+EX+P);
+  const W=1080,P=28,colW=(W-P*3)/2,BH=330,EX=48,cols=2,nR=Math.ceil(rows.length/cols),H=P*2+90+nR*(BH+EX+P)+50;
   const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
   g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
   g.fillStyle='#c8102e';g.font='bold 40px Arial';g.fillText('Configurazione Voice Gateway',P,P+40);
@@ -569,6 +572,7 @@ function listImage(rows){
     {const a=v(r,'pos_a'),b=v(r,'pos_olt');if(a||b){g.fillStyle='#16263a';g.fillRect(x+8,y+BH+4,colW-16,40);g.fillStyle='#fff';g.font='bold 20px monospace';{const br=bretella(r);g.fillText((a||'—')+'  ↔  '+(b||'—')+(br&&!br.out?'  ·  '+br.min+' m':''),x+18,y+BH+31,colW-36)}}}
     const d=v(r,'dns');g.fillStyle='#ffe15a';g.fillRect(x+colW-130,y+BH-50,112,38);g.fillStyle='#111';g.font='bold 24px Arial';g.fillText(d||'DNS ?',x+colW-120,y+BH-23);
   });
+  g.fillStyle='#c8102e';g.font='bold 20px Arial';g.fillText('RISERVATO – Dati di proprietà di FiberCop S.p.A. Vietata la divulgazione a soggetti non autorizzati.',P,H-P,W-P*2);
   return c;
 }
 let lastBlob=null;
@@ -608,8 +612,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v12';
+const VERSION='v13';
 const NOVITA=[
+ ['v13','17/12/2026',['Avviso di riservatezza: i dati sono di proprietà di FiberCop e non vanno divulgati (schermata password, fondo pagina, immagine e testo copiato della Lista)']],
  ['v12','17/12/2026',['Accesso con password: il link GitHub apre una schermata di accesso e i dati arrivano dal file cifrato dati.vgw pubblicato accanto alla pagina','«Resta collegato su questo telefono»: la password non viene richiesta di nuovo finché non arriva un aggiornamento dei dati','Nuova scheda 📘 Normativa: i documenti (PDF, Word, immagini) sono cifrati dentro dati.vgw','Cifratura più robusta (600.000 iterazioni) e password di almeno 10 caratteri','⚙︎ → «Esci e cancella i dati da questo telefono»']],
  ['v11','17/12/2026',['Lunghezza bretella F500 nel riquadro «Collegamento in centrale» (solo se POS A e Porta OLT sono entrambe su F500), dalla tabella del cartellino permute','Nella Lista: riepilogo bretelle per lunghezza e metri totali']],
  ['v10','16/12/2026',['File protetto con password: ⚙︎ → «Crea file protetto» (solo per chi carica l\'Excel); i colleghi caricano il file protetto e mettono la password una volta','Dati salvati nella memoria grande del telefono: niente più «memoria piena»']],
