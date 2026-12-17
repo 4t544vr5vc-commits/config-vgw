@@ -325,11 +325,30 @@ function mapsUrl(r){const via=v(r,'via'),com=v(r,'comune');if(!via&&!com)return'
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([via,com].filter(Boolean).join(', '))}
 function mapsBtn(r){const u=mapsUrl(r);if(!u)return'';const via=v(r,'via'),com=v(r,'comune');
   return `<a href="${u}" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:8px;margin:6px 0;padding:10px 12px;border-radius:10px;background:#1f3b2a;color:#bff5cf;text-decoration:none;font-weight:700;font-size:15px">📍 <span style="flex:1">${esc([via,com].filter(Boolean).join(', '))}</span><span style="font-size:13px;background:#3ccf6e;color:#062;padding:4px 8px;border-radius:8px">Portami qui</span></a>`}
+// Tabella cartellino «Calcolo della lunghezza della bretella di permuta»: righe h=2..12, colonne d=0..11 (metri min-max)
+const BRT={
+12:['5-8','6-9','6-9','7-10','7-10','8-11','8-11','8-11','9-12','9-12','10-13','10-13'],
+11:['5-8','6-9','6-9','7-10','7-10','7-10','8-11','8-11','9-12','9-12','9-12','10-13'],
+10:['5-8','6-9','6-9','6-9','7-10','7-10','8-11','8-11','8-11','9-12','9-12','10-13'],
+9:['5-8','5-8','6-9','6-9','7-10','7-10','7-10','8-11','8-11','9-12','9-12','9-12'],
+8:['4-7','5-8','5-8','6-9','6-9','6-9','7-10','7-10','8-11','8-11','9-12','9-12'],
+7:['4-7','5-8','5-8','5-8','6-9','6-9','7-10','7-10','8-11','8-11','8-11','9-12'],
+6:['4-7','5-8','5-8','5-8','6-9','6-9','6-9','7-10','7-10','8-11','8-11','9-12'],
+5:['4-7','4-7','5-8','5-8','6-9','6-9','6-9','7-10','7-10','8-11','8-11','8-11'],
+4:['3-6','4-7','4-7','5-8','5-8','6-9','6-9','6-9','7-10','7-10','8-11','8-11'],
+3:['3-6','4-7','4-7','5-8','5-8','5-8','6-9','6-9','7-10','7-10','7-10','8-11'],
+2:['3-6','4-7','4-7','4-7','5-8','5-8','6-9','6-9','6-9','7-10','7-10','8-11']};
+function f500(s){const m=String(s||'').match(/^\s*F500\s*\/\s*(\d+)\s*\/\s*([A-F])\s*\/\s*(\d+)\s*$/i);return m?{m:+m[1],l:'ABCDEF'.indexOf(m[2].toUpperCase())+1}:null}
+function bretella(r){const a=f500(v(r,'pos_a')),b=f500(v(r,'pos_olt'));if(!a||!b)return null;
+  const d=Math.abs(a.m-b.m),hh=a.l+b.l;if(d>11||!BRT[hh])return{out:true,d,h:hh};
+  const [mn,mx]=BRT[hh][d].split('-').map(Number);return{min:mn,max:mx,d,h:hh}}
+function brtTxt(br){return br.out?'fuori tabella':`${br.min}–${br.max} m (consigliata ${br.min} m)`}
 function cenBox(r){const a=v(r,'pos_a'),b=v(r,'pos_olt'),p=v(r,'porta_olt');if(!a&&!b)return'';
   const isR=/rani/i.test(b);
   return `<div class="cen"><h4>🔌 Collegamento in centrale</h4>
    ${a?`<div class="p"><b class="copy" data-c="${esc(a)}">${esc(a)}</b><span>POS A · arrivo cavo</span></div>`:''}
    ${isR?`<div class="p"><b style="background:#ff9f1a">RANI-A</b><span>nessuna porta OLT da collegare</span></div>`:(b?`<div class="p"><b class="copy" data-c="${esc(b)}">${esc(b)}</b><span>Porta OLT (ripartitore)${p?' · porta '+esc(p):''}</span></div>`:'<div class="p"><span>Porta OLT non indicata nel file</span></div>')}
+   ${(()=>{const br=bretella(r);return br?`<div class="p"><b style="background:#9fe3b4">📏 ${br.out?'—':br.min+' m'}</b><span>Bretella ${esc(brtTxt(br))} · d=${br.d} h=${br.h}</span></div>`:''})()}
   </div>`}
 function instBox(r){const K=[['i_data','Data installazione'],['i_onu','Tipo ONU'],['i_ubic','Sopralzo / Interrato'],['i_mos','MOS / MOI'],['i_ditta','Ditta di realizzazione']];
   if(!K.some(([k])=>S.map[k]!==''&&S.map[k]!=null))return'';
@@ -408,10 +427,13 @@ function cardAe(r){
 function cardAny(r){return VIEW==='ae'?cardAe(r):card(r)}
 function asText(r){
   const L=(l,k)=>{const x=v(r,k);return x?`${l}: ${x}\n`:''};
-  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Rani','rani')+L('Centrale POS A','pos_a')+L('Centrale Porta OLT','pos_olt')+L('Porta OLT','porta_olt')+L('Clienti da collegare','clienti');
+  return `== ${v(r,'arl')} ${v(r,'centrale')} ==\n`+L('Indirizzo IP VG-cab-32','ip_vg')+L('IP Def. GTW','gw')+L('SubnetMask compatto','mask')+L('VLan Managment','vlan_mgmt')+L('IP IMS Voce SIP','ip_ims')+L('IP GTW IMS Voce SIP','gw_ims')+L('SUBNETMASK IMS Voce','mask_ims')+L('VLAN IMS Voce SIP','vlan_ims')+L('DNS_1','dns')+L('CLLi RNM','clli')+L('Rani','rani')+L('Centrale POS A','pos_a')+L('Centrale Porta OLT','pos_olt')+((b=>b&&!b.out?'Bretella: '+b.min+'-'+b.max+' m\n':'')(bretella(r)))+L('Porta OLT','porta_olt')+L('Clienti da collegare','clienti');
 }
-function render(rows,missing){
-  let h='';
+function brtSum(rows){const c={};let n=0,tot=0;for(const r of rows){const br=bretella(r);if(br&&!br.out){c[br.min]=(c[br.min]||0)+1;n++;tot+=br.min}}
+  if(!n)return'';const parts=Object.keys(c).sort((a,b)=>a-b).map(k=>`<b>${c[k]}</b> da ${k} m`).join(' · ');
+  return `<div class="card"><b>📏 Bretelle F500 per questa lista</b><div style="margin-top:6px">${parts}</div><div class="note" style="margin-top:4px">${n} ${n===1?'collegamento':'collegamenti'} · totale ${tot} m (lunghezze consigliate)</div></div>`}
+function render(rows,missing,isList){
+  let h=isList?brtSum(rows):'';
   if(missing&&missing.length) h+=`<div class="card"><b>Non trovati (${missing.length})</b><div class="miss">${missing.map(esc).join(', ')}</div></div>`;
   if(!rows.length&&!h) h='<div class="empty">Nessun risultato.</div>';
   if(rows.length>60){h+=`<div class="note" style="margin-bottom:8px">${rows.length} risultati, mostro i primi 60: affina la ricerca.</div>`;rows=rows.slice(0,60)}
@@ -424,7 +446,7 @@ function runList(){
   for(const it of items){const t=norm(it);
     const r=S.rows.filter(x=>norm(v(x,'arl'))===t||norm(v(x,'clli'))===t||norm(v(x,'clli_onu'))===t);
     if(r.length)found.push(...r.filter(x=>!found.includes(x)));else miss.push(it)}
-  lastList=found;render(found,miss);
+  lastList=found;render(found,miss,true);
 }
 
 // eventi
@@ -505,7 +527,7 @@ function listImage(rows){
     L.forEach(([a,b],k)=>{const yy=y+92+k*33;g.fillStyle=k<3?'#ffe9e8':'#e8ecff';g.font='22px Arial';g.fillText(a,x+18,yy);
       g.fillStyle='#fff';g.font='bold 25px monospace';g.fillText(b||'—',x+170,yy)});
     const cln=v(r,'clienti');if(cln){g.fillStyle='#3ccf6e';g.fillRect(x+18,y+BH-50,colW-170,38);g.fillStyle='#062';const isn=/^\d+$/.test(cln);g.font=isn?'bold 22px Arial':'bold 18px Arial';g.fillText(isn?'Clienti da collegare: '+cln:'Clienti: n.d. (non indicati)',x+28,y+BH-24,colW-190)}
-    {const a=v(r,'pos_a'),b=v(r,'pos_olt');if(a||b){g.fillStyle='#16263a';g.fillRect(x+8,y+BH+4,colW-16,40);g.fillStyle='#fff';g.font='bold 20px monospace';g.fillText((a||'—')+'  ↔  '+(b||'—'),x+18,y+BH+31,colW-36)}}
+    {const a=v(r,'pos_a'),b=v(r,'pos_olt');if(a||b){g.fillStyle='#16263a';g.fillRect(x+8,y+BH+4,colW-16,40);g.fillStyle='#fff';g.font='bold 20px monospace';{const br=bretella(r);g.fillText((a||'—')+'  ↔  '+(b||'—')+(br&&!br.out?'  ·  '+br.min+' m':''),x+18,y+BH+31,colW-36)}}}
     const d=v(r,'dns');g.fillStyle='#ffe15a';g.fillRect(x+colW-130,y+BH-50,112,38);g.fillStyle='#111';g.font='bold 24px Arial';g.fillText(d||'DNS ?',x+colW-120,y+BH-23);
   });
   return c;
@@ -547,8 +569,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v10';
+const VERSION='v11';
 const NOVITA=[
+ ['v11','17/12/2026',['Lunghezza bretella F500 nel riquadro «Collegamento in centrale» (solo se POS A e Porta OLT sono entrambe su F500), dalla tabella del cartellino permute','Nella Lista: riepilogo bretelle per lunghezza e metri totali']],
  ['v10','16/12/2026',['File protetto con password: ⚙︎ → «Crea file protetto» (solo per chi carica l\'Excel); i colleghi caricano il file protetto e mettono la password una volta','Dati salvati nella memoria grande del telefono: niente più «memoria piena»']],
  ['v9','16/12/2026',['Nuova sezione «Installazione» in fondo alla scheda: data installazione, tipo ONU (Alcatel/Huawei/Selta), sopralzo/interrato, MOS/MOI, ditta di realizzazione']],
  ['v8','16/12/2026',['Collegamento in centrale: POS A (arrivo cavo) e Porta OLT sul ripartitore, con la porta OLT','Se c\'è RANI-A al posto della porta OLT, lo strumento lo segnala']],
