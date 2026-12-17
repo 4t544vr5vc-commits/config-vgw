@@ -112,9 +112,9 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
   <section id="lock" class="card hide">
     <b>🔒 Accesso riservato</b>
     <p class="note" id="lnote">Inserisci la password per aprire i dati VGW.</p>
-    <div class="row"><input id="lpw" type="password" placeholder="Password" autocomplete="current-password" style="flex:1;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px"><button id="lgo" class="grn">Entra</button></div>
+    <div class="row"><input id="lpw" type="password" placeholder="Password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="flex:1;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px"><button id="leye" class="sec" type="button" title="Mostra password">👁</button><button id="lgo" class="grn">Entra</button></div>
     <label class="chk"><input type="checkbox" id="lkeep"> Resta collegato su questo telefono (non chiedere più la password fino al prossimo aggiornamento)</label>
-    <div id="lmsg" style="margin-top:8px;color:#ffb4b4;font-size:14px"></div>
+    <div id="lmsg" style="margin-top:10px;font-size:16px;font-weight:700"></div>
     <div class="riserv">⚠️ Dati riservati di proprietà di FiberCop S.p.A., destinati esclusivamente al personale autorizzato per le attività di installazione e configurazione. È vietata qualsiasi divulgazione, copia o diffusione, anche parziale, a soggetti non autorizzati. Inserendo la password confermi di essere autorizzato.</div>
   </section>
   <section id="load" class="card">
@@ -137,8 +137,9 @@ label.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut
     <p class="note" style="margin:0 0 6px">PDF, Word, immagini o testo. Viene cifrata insieme ai dati. Resta salvata per le prossime volte.</p>
     <input id="docIn" type="file" multiple style="margin-bottom:6px">
     <div id="docAdm" style="margin-bottom:10px"></div>
-    <input id="np1" type="password" placeholder="Nuova password (min. 10 caratteri)" autocomplete="new-password" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;margin-bottom:8px">
-    <input id="np2" type="password" placeholder="Ripeti la password" autocomplete="new-password" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px">
+    <input id="np1" type="password" placeholder="Nuova password (min. 10 caratteri)" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px;margin-bottom:8px">
+    <input id="np2" type="password" placeholder="Ripeti la password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" style="width:100%;background:#0c131a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:12px;font-size:17px">
+    <label class="chk"><input type="checkbox" id="npShow"> Mostra la password mentre scrivo</label>
     <div class="row" style="margin-top:8px"><button id="mkProt" class="grn" style="flex:1">Crea file protetto</button></div>
     <div id="protOut" class="note" style="margin-top:8px"></div>
   </section>
@@ -612,8 +613,9 @@ if($('file2'))$('file2').addEventListener('change',e=>{
   rd.readAsArrayBuffer(f);
 });
 
-const VERSION='v13';
+const VERSION='v14';
 const NOVITA=[
+ ['v14','17/12/2026',['Schermata password: pulsante 👁 per vedere cosa si scrive, messaggio «Controllo la password…» e avviso chiaro se è sbagliata','Spazi all\'inizio o alla fine della password non bloccano più l\'accesso','Creazione file protetto: niente password suggerite in automatico dall\'iPhone, opzione «Mostra la password»']],
  ['v13','17/12/2026',['Avviso di riservatezza: i dati sono di proprietà di FiberCop e non vanno divulgati (schermata password, fondo pagina, immagine e testo copiato della Lista)']],
  ['v12','17/12/2026',['Accesso con password: il link GitHub apre una schermata di accesso e i dati arrivano dal file cifrato dati.vgw pubblicato accanto alla pagina','«Resta collegato su questo telefono»: la password non viene richiesta di nuovo finché non arriva un aggiornamento dei dati','Nuova scheda 📘 Normativa: i documenti (PDF, Word, immagini) sono cifrati dentro dati.vgw','Cifratura più robusta (600.000 iterazioni) e password di almeno 10 caratteri','⚙︎ → «Esci e cancella i dati da questo telefono»']],
  ['v11','17/12/2026',['Lunghezza bretella F500 nel riquadro «Collegamento in centrale» (solo se POS A e Porta OLT sono entrambe su F500), dalla tabella del cartellino permute','Nella Lista: riepilogo bretelle per lunghezza e metri totali']],
@@ -671,13 +673,16 @@ function showLock(upd){$('load').classList.add('hide');$('mapBox').classList.add
   $('lock').classList.remove('hide');$('info').textContent='🔒';
   $('lnote').textContent=upd?'Sono arrivati dati aggiornati: inserisci la password per aprirli.':'Inserisci la password per aprire i dati VGW.';
   $('lpw').value='';$('lmsg').textContent='';setTimeout(()=>$('lpw').focus(),50)}
-async function unlockRemote(){const pw=$('lpw').value;if(!pw){$('lmsg').textContent='Scrivi la password.';return}
-  $('lgo').textContent='…';$('lmsg').textContent='';
-  try{const o=await unprotect(REM,pw);const stay=$('lkeep').checked;
+function lmsg(t,c){const e=$('lmsg');e.textContent=t;e.style.color=c||'#ffb4b4';e.scrollIntoView({block:'center',behavior:'smooth'})}
+async function unlockRemote(){const pw=$('lpw').value;if(!pw){lmsg('Scrivi la password.');return}
+  $('lpw').blur();$('lgo').textContent='…';$('lgo').disabled=true;lmsg('🔄 Controllo la password…','#9fd3f0');
+  try{let o;try{o=await unprotect(REM,pw)}catch(e1){if(e1.message==='pw'&&pw.trim()!==pw)o=await unprotect(REM,pw.trim());else throw e1}const stay=$('lkeep').checked;
     S={name:o.name,headers:o.headers,rows:o.rows,map:o.map,src:'vgw',date:o.date,docs:o.docs||[],sig:REMSIG,stay};
     $('keep').checked=stay;save();ready();toast('Accesso effettuato')}
-  catch(e){$('lmsg').textContent=e.message==='pw'?'⛔ Password errata.':'⛔ File dati non valido: '+e.message}
-  finally{$('lgo').textContent='Entra'}}
+  catch(e){lmsg(e.message==='pw'?'⛔ Password errata. Controlla maiuscole/minuscole e spazi (tocca 👁 per vederla).':'⛔ Errore nell\'apertura dei dati: '+e.message+'. Aggiorna iOS o prova con un altro browser.')}
+  finally{$('lgo').textContent='Entra';$('lgo').disabled=false}}
+$('leye').addEventListener('click',()=>{const i=$('lpw');i.type=i.type==='password'?'text':'password'});
+$('npShow').addEventListener('change',e=>{$('np1').type=$('np2').type=e.target.checked?'text':'password'});
 $('lgo').addEventListener('click',unlockRemote);
 $('lpw').addEventListener('keydown',e=>{if(e.key==='Enter')unlockRemote()});
 let lc=0;$('logout').addEventListener('click',()=>{if(!lc++){$('logout').textContent='Sicuro? Tocca ancora';return}
